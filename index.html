@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Porta 2x3 de pistões</title>
+<meta name="claude:search" content="Modelo 3D interativo de uma porta escondida de pistões 2x3 feita com redstone no Minecraft. A pessoa gira a máquina, aciona a placa ou o botão, controla a linha do tempo, destaca cada parte do circuito e toca nas peças para ver nome e coordenada. Visual de blocos sobre céu azul.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Rubik:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#8fbdf2,#101a33);--ink:light-dark(#10203c,#eef3ff);--pan:light-dark(#f4f2ee,#1d2744);--lin:light-dark(#10203c33,#eef3ff33);--red:light-dark(#b3190c,#ff5a43);--on:light-dark(#fff,#1a0805)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+main{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+header{position:absolute;left:16px;top:12px;right:16px;pointer-events:none;z-index:1}
+h1{font:600 clamp(26px,4.5vw,40px)/1.05 "Pixelify Sans",Rubik,sans-serif;margin:0}
+#fase{margin:4px 0 0;font-weight:500}
+#info{position:absolute;left:16px;bottom:12px;z-index:1;background:var(--pan);padding:6px 12px;border-radius:4px;font-size:14px;pointer-events:none}
+footer{background:var(--pan);padding:12px 16px;display:grid;gap:10px}
+.l{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.s{flex-wrap:nowrap;overflow-x:auto;padding:3px}
+button{font:500 15px Rubik,system-ui,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--lin);border-radius:4px;background:transparent;color:inherit;cursor:pointer;flex:none}
+button[aria-pressed=true]{background:var(--ink);color:var(--pan)}
+.p{background:var(--red);color:var(--on);border-color:transparent}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#t{flex:1 1 180px;accent-color:var(--red);height:44px}
+output{font-variant-numeric:tabular-nums;width:3.6em;text-align:right}
+@media(max-width:600px){footer{padding:8px 12px;gap:6px}#vistas,#partes{flex-wrap:nowrap;overflow-x:auto;padding:3px}button{padding:0 11px}}
+</style></head><body>
+<main><header><h1>Porta 2x3 de pistões</h1><p id="fase">Carregando o modelo…</p></header>
+<canvas id="c" aria-label="Modelo 3D da porta. Arraste para girar."></canvas>
+<div id="info">Arraste para girar, role para aproximar, toque numa peça</div></main>
+<footer>
+<div class="l"><button class="p" id="placa">Pisar na placa</button><button class="p" id="botao">Apertar o botão</button><button id="play">Pausar</button><input type="range" id="t" min="0" max="180" step="0.25" value="0" aria-label="Linha do tempo"><output id="seg">0,0 s</output><button id="vel">Velocidade 1x</button></div>
+<div class="l" id="partes"></div>
+<div class="l" id="vistas"></div>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="modelo.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),M=window.MODELO;
+const PARTES=[['tempo','Temporizador'],['desl','Deslize'],['avanco','Avanço'],['topo','Topo'],['botao','Fio do botão'],['porta','Porta']];
+const NOMES={smooth_stone:'Pedra lisa',glass:'Vidro',smooth_stone_slab:'Laje de pedra lisa',redstone_block:'Bloco de redstone',sticky_piston:'Pistão aderente',observer:'Observador',redstone_wall_torch:'Tocha de redstone',redstone_torch:'Tocha de redstone',repeater:'Repetidor',comparator:'Comparador',redstone_wire:'Redstone',oak_pressure_plate:'Placa de pressão',stone_button:'Botão de pedra'};
+const G={parede:'parede e piso'};PARTES.forEach(([k,n])=>G[k]=n.toLowerCase());
+const start=()=>{
+const cv=$('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.outputEncoding=THREE.sRGBEncoding;R.setPixelRatio(Math.min(devicePixelRatio,2));
+const cena=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,1,.1,200),orb=new THREE.OrbitControls(cam,cv);orb.enableDamping=true;orb.minDistance=3;orb.maxDistance=70;
+cena.add(new THREE.HemisphereLight(0xffffff,0x777788,.75));const sol=new THREE.DirectionalLight(0xfff4e0,.75);sol.position.set(-14,24,16);cena.add(sol);
+const tx={};for(const k in M.tx){const t=new THREE.TextureLoader().load(M.tx[k]);t.magFilter=THREE.NearestFilter;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;tx[k]=t}
+const mat=(k,f)=>{const o={map:tx[k]};if(k==='vidro')Object.assign(o,{transparent:true,depthWrite:false});if(f)Object.assign(o,{transparent:true,opacity:.1,depthWrite:false});return k==='aceso'?new THREE.MeshBasicMaterial(o):new THREE.MeshLambertMaterial(o)};
+const mats={},fant={};for(const k in tx){mats[k]=mat(k);fant[k]=mat(k,1)}
+const geo=cs=>{const P=[],N=[],U=[],I=[];for(const a of cs){for(const [n,vs,u,w] of [
+[[1,0,0],[[3,1,5],[3,1,2],[3,4,2],[3,4,5]],2,1],[[-1,0,0],[[0,1,2],[0,1,5],[0,4,5],[0,4,2]],2,1],[[0,1,0],[[0,4,5],[3,4,5],[3,4,2],[0,4,2]],0,2],[[0,-1,0],[[0,1,2],[3,1,2],[3,1,5],[0,1,5]],0,2],[[0,0,1],[[0,1,5],[3,1,5],[3,4,5],[0,4,5]],0,1],[[0,0,-1],[[3,1,2],[0,1,2],[0,4,2],[3,4,2]],0,1]]){
+const k=P.length/3;for(const v of vs){const q=v.map(i=>a[i]/16);P.push(...q);N.push(...n);U.push(q[u],q[w])}I.push(k,k+1,k+2,k,k+2,k+3)}}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);return g};
+const tudo=new THREE.Group();tudo.position.set(0,63,-15);cena.add(tudo);
+const malha=[],luz=[],mov=[],lotes={};
+const add=(cs,k,p,g,pai)=>{const m=new THREE.Mesh(geo(cs),mats[k]);m.userData={k,g,p};pai.add(m);malha.push(m);return m};
+const porMat=l=>{const r={};for(const [b,k] of l)(r[k]=r[k]||[]).push(b);return r};
+for(const p of M.pecas){
+ const move=p.h||Object.values(p.c).some(c=>c.m),r=porMat(p.b);let pai=tudo,cab;
+ if(move){pai=new THREE.Group();pai.position.set(...p.p);tudo.add(pai);
+  if(p.h){cab=new THREE.Group();pai.add(cab);const h=porMat(p.h);for(const k in h)add(h[k],k,p,p.g,cab)}
+  mov.push({p,pai,cab})}
+ for(const k in r){
+  if(k==='L'){const m=add(r[k],'apagado',p,p.g,pai);if(!move)m.position.set(...p.p);luz.push({p,m})}
+  else if(move)add(r[k],k,p,p.g,pai);
+  else{const id=p.g+'|'+k;(lotes[id]=lotes[id]||[]).push(...r[k].map(b=>b.map((v,i)=>v+16*p.p[i%3])))}}}
+const em={};for(const p of M.pecas)em[p.p.join()]=p;
+for(const id in lotes){const [g,k]=id.split('|');add(lotes[id],k,null,g,tudo)}
+const chao=new THREE.Mesh(new THREE.BoxGeometry(27,.5,24),new THREE.MeshLambertMaterial({color:new THREE.Color(0x55555c).convertSRGBToLinear()}));chao.position.set(.5,-63.26,15);tudo.add(chao);
+
+let foco=null,paredes=false,modo='placa',t=0,vel=1,anda=false;
+const olha=()=>{for(const m of malha){const d=m.userData;m.visible=d.g!=='parede'||paredes;m.material=(foco&&foco!==d.g?fant:mats)[d.k]}};
+const passo=(l,t,d)=>{let v=d;for(const [a,b] of l||[]){if(a<=t)v=b;else break}return v};
+const lerp=(l,t,d)=>{let v=d;for(const [a,b] of l||[]){if(a>t)break;const f=Math.min(1,(t-a)/3);v=Array.isArray(b)?v.map((x,i)=>x+(b[i]-x)*f):v+(b-v)*f}return v};
+const ACOES={placa:[[0,'O sinal carrega o temporizador'],[30,'A porta recua'],[45,'A porta desliza para dentro da parede'],[51,'Aberta, o temporizador segura o sinal'],[147,'A porta desliza de volta'],[160,'A porta avança e fecha'],[170,'Fechada']],botao:[[0,'O sinal dá a volta pela máquina'],[28,'A porta recua'],[43,'A porta desliza para dentro da parede'],[49,'Aberta, mas por pouco tempo'],[63,'A porta desliza de volta'],[76,'A porta avança e fecha'],[86,'Fechada']]};
+const pinta=()=>{
+ for(const {p,pai,cab} of mov){const c=p.c[modo];pai.position.set(...lerp(c.m,t,p.p));if(cab){const e=lerp(c.h,t,p.e);cab.position.set(...p.f.map(v=>v*e))}}
+ let mudou=false;for(const {p,m} of luz){const k=passo(p.c[modo].s,t,0)>0?'aceso':'apagado';if(m.userData.k!==k){m.userData.k=k;mudou=true}}
+ if(mudou)olha();
+ $('t').value=t;$('seg').textContent=(t/20).toFixed(1).replace('.',',')+' s';
+ $('fase').textContent=t===0?'Fechada':passo(ACOES[modo],t,'')};
+const FIM=()=>M.fim[modo]+12;
+const botoes=()=>{$('play').textContent=anda?'Pausar':'Continuar'};
+const toca=m=>{modo=m;t=0;$('t').max=FIM();anda=true;botoes();pinta()};
+$('placa').onclick=()=>toca('placa');$('botao').onclick=()=>toca('botao');
+$('play').onclick=()=>{if(!anda&&t>=FIM())t=0;anda=!anda;botoes()};
+$('t').oninput=e=>{t=+e.target.value;anda=false;botoes();pinta()};
+$('vel').onclick=()=>{vel=vel===1?.5:vel===.5?.2:1;$('vel').textContent='Velocidade '+String(vel).replace('.',',')+'x'};
+$('partes').innerHTML='<button data-g="" aria-pressed="true">Tudo</button>'+PARTES.map(([k,n])=>`<button data-g="${k}" aria-pressed="false">${n}</button>`).join('')+'<button id="par" aria-pressed="false">Mostrar paredes</button>';
+$('partes').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='par'){paredes=!paredes;b.setAttribute('aria-pressed',paredes)}else{foco=b.dataset.g||null;for(const x of $('partes').querySelectorAll('[data-g]'))x.setAttribute('aria-pressed',x===b)}olha()};
+const V={Geral:[[-13,13,17],[1,2,0]],'Entrada oeste':[[-17,5,1],[3,4,0]],'Saída leste':[[21,6,3],[6,4,0]],'De cima':[[0,31,.1],[0,0,0]],'Lado norte':[[3,6,-19],[3,3,0]]};
+const vista=n=>{const [p,a]=V[n],f=Math.max(1,1.45/cam.aspect);orb.target.set(...a);cam.position.set(...p.map((v,i)=>a[i]+(v-a[i])*f));orb.update()};
+$('vistas').innerHTML=Object.keys(V).map(n=>`<button>${n}</button>`).join('');
+$('vistas').onclick=e=>{if(e.target.tagName==='BUTTON')vista(e.target.textContent)};
+const tam=()=>{const w=cv.parentNode.clientWidth,h=cv.parentNode.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};
+const ro=new ResizeObserver(tam);ro.observe(cv.parentNode);
+let px,py;cv.addEventListener('pointerdown',e=>{px=e.clientX;py=e.clientY});
+cv.addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-px,e.clientY-py)>5)return;
+ const b=cv.getBoundingClientRect(),r=new THREE.Raycaster();r.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);
+ const h=r.intersectObjects(malha.filter(m=>m.visible&&(!foco||m.userData.g===foco)),false)[0];if(!h)return;
+ let p=h.object.userData.p;if(!p){const q=h.point.clone().sub(tudo.position).addScaledVector(h.face.normal,-.01);p=em[[q.x,q.y,q.z].map(Math.floor).join()]}
+ if(p){const c=lerp(p.c[modo].m,t,p.p).map(Math.round);$('info').textContent=`${NOMES[p.n]} em ${c.join(', ')} · ${G[p.g]}`}});
+tam();vista('Geral');olha();
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)toca('placa');else{$('t').max=FIM();botoes();pinta()}
+let ant=performance.now();const roda=n=>{const d=Math.min(.1,(n-ant)/1000);ant=n;if(anda){t=Math.min(FIM(),t+d*20*vel);if(t>=FIM()){anda=false;botoes()}pinta()}orb.update();R.render(cena,cam);requestAnimationFrame(roda)};requestAnimationFrame(roda);
+};
+try{start()}catch(e){$('fase').textContent='Este navegador não conseguiu abrir o 3D. Tente no Chrome ou no Edge.';console.error(e)}
+}
+</script></body></html>
